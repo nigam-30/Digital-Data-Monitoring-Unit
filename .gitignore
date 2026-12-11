@@ -1,0 +1,5 @@
+*.vvp
+*.vcd
+*.zip
+openlane_phase1/runs/
+openlane_phase2/runs/

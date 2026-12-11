@@ -3,7 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/HDL-Verilog-blue?style=for-the-badge" alt="Verilog">
   <img src="https://img.shields.io/badge/Interface-AMBA%20APB4-orange?style=for-the-badge" alt="APB4">
-  <img src="https://img.shields.io/badge/FPGA-Vivado-red?style=for-the-badge" alt="Vivado">
+  <img src="https://img.shields.io/badge/ASIC-OpenLane%202%20%7C%20Sky130-red?style=for-the-badge" alt="OpenLane 2 Sky130">
   <img src="https://img.shields.io/badge/Data%20Width-8--Bit-green?style=for-the-badge" alt="8 Bit">
   <img src="https://img.shields.io/badge/Design-SoC--Ready-purple?style=for-the-badge" alt="SoC Ready">
 </p>
@@ -476,21 +476,13 @@ Digital_Data_Monitor_Phase_1_and_2/
 
 # 📐 Hardware Documentation
 
-## Phase 1 RTL Schematic
+## Phase 1 Synthesized Schematic (Yosys)
 
-[View RTL Schematic](./rtlschematic.pdf)
+[View Phase 1 Synthesized Schematic](./demu_phase_1.yosys_show.svg)
 
-## Phase 1 Synthesized Schematic
+## Phase 2 APB Synthesized Schematic (Yosys)
 
-[View Synthesized Schematic](./synthesizedschematic.pdf)
-
-## Phase 2 APB RTL Schematic
-
-[View APB RTL Schematic](./apbrtlschematic.pdf)
-
-## Phase 2 APB Synthesized Schematic
-
-[View APB Synthesized Schematic](./apbsynthesizedschematic.pdf)
+[View Phase 2 Synthesized Schematic](./demu_phase_2.yosys_show.svg)
 
 ---
 
@@ -498,11 +490,11 @@ Digital_Data_Monitor_Phase_1_and_2/
 
 ### Phase 1 Report
 
-[Read the Phase 1 Report](./Data%20Monitoring%20Unit%20Phase%201%20Report.pdf)
+[Read the Phase 1 Report](./Digital_Data_Monitoring_Unit_Phase_1_Report.pdf)
 
 ### Phase 2 Report
 
-[Read the Phase 2 Report](./Data%20Monitoring%20Unit%20Phase%202%20Report.pdf)
+[Read the Phase 2 Report](./Digital_Data_Monitoring_Unit_Phase_2_Report.pdf)
 
 ---
 
@@ -559,577 +551,142 @@ The modular DEMU architecture can be adapted to:
 
 # 🛠️ Tools & Technologies
 
-- **Verilog HDL**
-- **RTL Design**
-- **Finite State Machines**
-- **AMBA APB4**
-- **Xilinx Vivado**
-- **Spartan-7 FPGA Target**
-- **XDC Timing Constraints**
-- **RTL Schematic Analysis**
-- **Post-Synthesis Hardware Analysis**
-- **Digital Hardware Verification**
+- **Verilog HDL** — Behavioral RTL & testbench design
+- **Icarus Verilog (12.0) & VVP** — Functional RTL simulation
+- **GTKWave (3.3.116)** — Waveform inspection (`dump.vcd`)
+- **Yosys (0.33)** — RTL synthesis, gate-level netlists, and schematic generation
+- **OpenLane (2.3.10) & OpenROAD** — Automated RTL-to-GDSII physical design (floorplan, placement, CTS, routing, STA)
+- **KLayout** — Final GDSII mask layout inspection
+- **SkyWater 130nm PDK (`sky130A`)** — Standard-cell target technology
 
 ---
 
-# 🚀 How to Run in Vivado
+# 🚀 How to Run (Open-Source RTL-to-GDSII Flow)
 
-The project was developed and simulated using **Xilinx Vivado** with the following target FPGA device for both Phase 1 and Phase 2:
+All commands below assume you are inside the cloned repository directory:
 
-```text
-xc7s25csga225-1
-```
-
-> **Important:** The project can be fully verified through Vivado simulation without a physical FPGA board. The selected device is used as the synthesis/implementation target.
-
----
-
-## 🖥️ Phase 1 — Standalone DEMU
-
-### Step 1 — Create Vivado Project
-
-Open **Xilinx Vivado** and select:
-
-```text
-Create Project
-```
-
-Choose a project name such as:
-
-```text
-DEMU_Phase_1
-```
-
-Select:
-
-```text
-RTL Project
+```bash
+cd Design-of-a-Modular-Digital-Data-Monitoring-Unit
 ```
 
 ---
 
-### Step 2 — Select Target Device
+## 1. RTL Simulation & Waveforms (`iverilog` + `vvp` + `gtkwave`)
 
-In **Default Part**, search for:
+Both testbenches dump waveforms to `dump.vcd`.
 
-```text
-xc7s25csga225-1
+### Phase 1 — Standalone DEMU (`data_monitor`)
+
+```bash
+iverilog -o sim_p1.vvp "phase 1 data_monitor.v" "phase 1 tb_data_monitor.v"
+vvp sim_p1.vvp
+gtkwave dump.vcd
 ```
 
-Select:
+![Phase 1 Waveform](./demu_phase_1_waveform.png)
 
-```text
-Family  : Spartan-7
-Device  : XC7S25
-Package : CSGA225
-Speed   : -1
+### Phase 2 — APB4 Integrated DEMU (`apb_demu_wrapper`)
+
+> **Note:** `phase 2 apb_demu_wrapper.v` instantiates `data_monitor`, so both RTL files must be compiled together. Rename `dump.vcd` after Phase 1 if you want to keep both VCDs.
+
+```bash
+iverilog -o sim_p2.vvp "phase 1 data_monitor.v" "phase 2 apb_demu_wrapper.v" "phase 2 tb_apb_wrapper.v"
+vvp sim_p2.vvp
+gtkwave dump.vcd
 ```
 
-Finish project creation.
+![Phase 2 Waveform](./demu_phase_2_waveform.png)
 
 ---
 
-### Step 3 — Add Phase 1 RTL
+## 2. RTL Synthesis & Schematics (`yosys`)
 
-Go to:
+### Phase 1 (`data_monitor`)
 
-```text
-Project Manager
-→ Add Sources
-→ Add or Create Design Sources
+```bash
+yosys -p 'read_verilog "phase 1 data_monitor.v"; synth -top data_monitor; stat; write_verilog synth_p1.v'
 ```
 
-Add:
+View the synthesized schematic:
 
-```text
-data_monitor.v
+```bash
+yosys -p 'read_verilog "phase 1 data_monitor.v"; synth -top data_monitor; show'
 ```
 
-This is the main standalone DEMU core.
+- Saved schematic: [`demu_phase_1.yosys_show.svg`](./demu_phase_1.yosys_show.svg)
+
+### Phase 2 (`apb_demu_wrapper`)
+
+```bash
+yosys -p 'read_verilog "phase 1 data_monitor.v" "phase 2 apb_demu_wrapper.v"; synth -top apb_demu_wrapper; stat; write_verilog synth_p2.v'
+```
+
+View the synthesized schematic (hierarchical or flattened):
+
+```bash
+# Hierarchical view (shows data_monitor as a block inside apb_demu_wrapper)
+yosys -p 'read_verilog "phase 1 data_monitor.v" "phase 2 apb_demu_wrapper.v"; synth -top apb_demu_wrapper; show apb_demu_wrapper'
+
+# Flattened view (all gates together)
+yosys -p 'read_verilog "phase 1 data_monitor.v" "phase 2 apb_demu_wrapper.v"; synth -top apb_demu_wrapper; flatten; show apb_demu_wrapper'
+```
+
+- Saved schematic: [`demu_phase_2.yosys_show.svg`](./demu_phase_2.yosys_show.svg)
 
 ---
 
-### Step 4 — Add Phase 1 Testbench
+## 3. Physical Design & GDSII Flow (`OpenLane 2` + `Sky130`)
 
-Go to:
+OpenLane configurations are provided in [`openlane_phase1/config.json`](./openlane_phase1/config.json) (`data_monitor`, `clock` @ 10 ns) and [`openlane_phase2/config.json`](./openlane_phase2/config.json) (`apb_demu_wrapper`, `pclk` @ 10 ns, `DIE_AREA: [0, 0, 120, 120]` to accommodate all 112 APB + external IO pins).
 
-```text
-Add Sources
-→ Add or Create Simulation Sources
+> **Important:** OpenLane 2's `Verilator.Lint` step fails if the working directory path contains spaces. Copy `openlane_phase1` and `openlane_phase2` to a space-free path (such as `~/demu_project`) before running OpenLane.
+
+### Step 1 — Copy configs to a space-free directory
+
+```bash
+mkdir -p ~/demu_project
+cp -r openlane_phase1 openlane_phase2 ~/demu_project/
+cd ~/demu_project
 ```
 
-Add:
+### Step 2 — Enter the OpenLane 2 Nix shell
 
-```text
-tb_data_monitor.v
+```bash
+nix-shell ~/vlsi/openlane2/shell.nix
 ```
 
-Set:
+### Step 3 — Run the full RTL-to-GDSII flow for both phases
 
-```text
-tb_data_monitor
+```bash
+openlane openlane_phase1/config.json
+openlane openlane_phase2/config.json
 ```
 
-as the simulation top.
+This runs synthesis, floorplanning, placement, clock tree synthesis (CTS), routing, static timing analysis (STA), Magic GDSII stream-out, DRC, and LVS.
 
-The hierarchy should be:
+### Step 4 — Inspect Place & Route in OpenROAD GUI
 
-```text
-tb_data_monitor
-       │
-       ▼
-data_monitor
+```bash
+openlane --last-run --flow OpenInOpenROAD openlane_phase1/config.json
+openlane --last-run --flow OpenInOpenROAD openlane_phase2/config.json
 ```
 
----
+| Phase 1 (`data_monitor`) | Phase 2 (`apb_demu_wrapper`) |
+|---|---|
+| ![Phase 1 Place & Route](./demu_phase_1_place_route.png) | ![Phase 2 Place & Route](./demu_phase_2_place_route.png) |
 
-### Step 5 — Add Phase 1 Constraint
+### Step 5 — Inspect Final GDSII in KLayout
 
-Add the supplied:
-
-```text
-constraint.xdc
+```bash
+openlane --last-run --flow OpenInKLayout openlane_phase1/config.json
+openlane --last-run --flow OpenInKLayout openlane_phase2/config.json
 ```
 
-under:
-
-```text
-Constraints
-```
-
----
-
-### Step 6 — Run Phase 1 Simulation
-
-From the Vivado Flow Navigator:
-
-```text
-Simulation
-→ Run Simulation
-→ Run Behavioral Simulation
-```
-
-The testbench will execute the monitoring scenarios and generate the simulation waveform.
-
-Important signals to observe include:
-
-```text
-Clock
-Reset
-Sensor Data
-Threshold
-Monitor Enable
-Data Mode
-Alarm
-Fault Capture
-FSM State
-```
-
-The expected functional sequence is:
-
-```text
-Normal Sensor Value
-        ↓
-Threshold Violation
-        ↓
-ALARM = 1
-        ↓
-Fault Value Captured
-        ↓
-Software ACK
-        ↓
-Cooldown
-        ↓
-Normal Operation
-```
-
----
-
-### Step 7 — Phase 1 Synthesis
-
-After successful simulation:
-
-```text
-Run Synthesis
-```
-
-Then select:
-
-```text
-Open Synthesized Design
-```
-
-You can inspect:
-
-- Utilization
-- Timing
-- LUTs
-- Flip-Flops
-- FSM implementation
-- Synthesized schematic
-
-For RTL-level schematic:
-
-```text
-Open Elaborated Design
-→ Schematic
-```
-
-For synthesized hardware:
-
-```text
-Open Synthesized Design
-→ Schematic
-```
-
----
-
-# 🚌 Phase 2 — APB4 Integrated DEMU
-
-Phase 2 integrates the Phase 1 monitoring core with an APB4 slave wrapper.
-
----
-
-## Step 1 — Create Phase 2 Vivado Project
-
-Create a new RTL project:
-
-```text
-DEMU_Phase_2
-```
-
----
-
-## Step 2 — Select Target Device
-
-Use the same FPGA target:
-
-```text
-xc7s25csga225-1
-```
-
----
-
-## Step 3 — Add Phase 2 Design Sources
-
-Add both:
-
-```text
-data_monitor.v
-apb_demu_wrapper.v
-```
-
-The architecture is:
-
-```text
-              APB4
-               │
-               ▼
-      ┌──────────────────┐
-      │ apb_demu_wrapper │
-      │                  │
-      │ Address Decoder  │
-      │ Register Logic   │
-      │ APB Read/Write   │
-      └────────┬─────────┘
-               │
-               ▼
-      ┌──────────────────┐
-      │   data_monitor   │
-      │                  │
-      │ Threshold        │
-      │ Comparator       │
-      │ FSM              │
-      │ Alarm            │
-      │ Fault Capture   │
-      └──────────────────┘
-```
-
----
-
-## Step 4 — Add Phase 2 Testbench
-
-Under:
-
-```text
-Simulation Sources
-```
-
-add:
-
-```text
-tb_apb_wrapper.v
-```
-
-Set:
-
-```text
-tb_apb_wrapper
-```
-
-as the simulation top.
-
-Hierarchy:
-
-```text
-tb_apb_wrapper
-       │
-       ▼
-apb_demu_wrapper
-       │
-       ▼
-data_monitor
-```
-
----
-
-## Step 5 — Add Phase 2 Timing Constraint
-
-Add:
-
-```text
-timing.xdc
-```
-
-under:
-
-```text
-Constraints
-```
-
-The supplied constraint uses:
-
-```text
-10 ns clock period
-```
-
-which corresponds to:
-
-```text
-100 MHz
-```
-
----
-
-## Step 6 — Run Phase 2 Simulation
-
-Run:
-
-```text
-Simulation
-→ Run Simulation
-→ Run Behavioral Simulation
-```
-
-The testbench performs APB transactions using:
-
-```verilog
-apb_write(...)
-apb_read(...)
-```
-
-The main verification sequence is:
-
-```text
-             Reset
-               ↓
-       Write Threshold = 80
-               ↓
-        Enable Monitor
-               ↓
-         Sensor = 50
-               ↓
-         Sensor = 90
-               ↓
-          ALARM = 1
-               ↓
-      Fault Capture = 90
-               ↓
-          APB READ
-               ↓
-       Alarm Status
-               ↓
-        Software ACK
-               ↓
-       Safe Sensor Value
-```
-
----
-
-# 🔍 Phase 2 Waveform Signals
-
-In the waveform viewer, inspect the APB signals:
-
-```text
-pclk
-presetn
-psel
-penable
-pwrite
-paddr
-pwdata
-prdata
-pready
-pslverr
-```
-
-and DEMU signals:
-
-```text
-sensor_data
-threshold
-monitor_enable
-data_mode
-alarm
-fault_capture
-state
-```
-
-The expected relationship is:
-
-```text
-APB WRITE
-    ↓
-Register Update
-    ↓
-DEMU Configuration
-    ↓
-Sensor Event
-    ↓
-Alarm
-    ↓
-Fault Capture
-    ↓
-APB READ
-    ↓
-Processor receives Status
-```
-
----
-
-# 🔬 Phase 2 Synthesis & Schematic
-
-After successful behavioral simulation:
-
-```text
-Run Synthesis
-```
-
-Then:
-
-```text
-Open Synthesized Design
-```
-
-For RTL architecture:
-
-```text
-Open Elaborated Design
-→ Schematic
-```
-
-For synthesized hardware:
-
-```text
-Open Synthesized Design
-→ Schematic
-```
-
-The corresponding schematic documentation included in the project is:
-
-```text
-apbrtlschematic.pdf
-apbsynthesizedschematic.pdf
-```
-
----
-
-# 💻 Quick Vivado Flow
-
-For someone reproducing the project, the complete workflow is:
-
-```text
-                 ┌────────────────────┐
-                 │   Open Vivado      │
-                 └─────────┬──────────┘
-                           ↓
-                 ┌────────────────────┐
-                 │ Create RTL Project │
-                 └─────────┬──────────┘
-                           ↓
-                 ┌────────────────────┐
-                 │ xc7s25csga225-1    │
-                 └─────────┬──────────┘
-                           ↓
-              ┌────────────┴────────────┐
-              │                         │
-              ▼                         ▼
-          PHASE 1                   PHASE 2
-              │                         │
-       data_monitor.v          data_monitor.v
-       tb_data_monitor.v       apb_demu_wrapper.v
-       constraint.xdc           tb_apb_wrapper.v
-              │                  timing.xdc
-              │                         │
-              ▼                         ▼
-       Behavioral Sim.          Behavioral Sim.
-              │                         │
-              ▼                         ▼
-          Synthesis                 Synthesis
-              │                         │
-              ▼                         ▼
-       RTL/Synth Schematic       RTL/Synth Schematic
-```
-
----
-
-# ⚠️ Simulation vs Physical FPGA Board
-
-A physical FPGA board is **not required** for the simulation workflow.
-
-The target device:
-
-```text
-xc7s25csga225-1
-```
-
-is used by Vivado for:
-
-```text
-RTL Synthesis
-       ↓
-Technology Mapping
-       ↓
-Implementation
-       ↓
-Timing Analysis
-       ↓
-Resource Estimation
-```
-
-A physical board is only required if you want to go beyond simulation and actually program hardware:
-
-```text
-Generate Bitstream
-        ↓
-Program FPGA
-        ↓
-Run on Physical Hardware
-```
-
-For the current project, the primary verification flow is:
-
-```text
-Behavioral Simulation
-        ↓
-RTL Analysis
-        ↓
-Synthesis
-        ↓
-Timing Analysis
-        ↓
-Schematic Analysis
-```
+*(Tip: In KLayout, uncheck **View → Show Texts** and press `*` to expand all cell hierarchy levels.)*
+
+| Phase 1 GDSII (`data_monitor.gds`) | Phase 2 GDSII (`apb_demu_wrapper.gds`) |
+|---|---|
+| ![Phase 1 GDSII](./demu_phase_1_gds_flow.png) | ![Phase 2 GDSII](./demu_phase_2_gds_flow.png) |
 
 ---
 

@@ -1,0 +1,9 @@
+{
+  "DESIGN_NAME": "data_monitor",
+  "VERILOG_FILES": [
+    "dir::src/data_monitor.v"
+  ],
+  "CLOCK_PORT": "clock",
+  "CLOCK_PERIOD": 10.0,
+  "FP_CORE_UTIL": 40
+}
